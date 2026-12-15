@@ -243,8 +243,10 @@ document.getElementById("submit").onclick = async () => {
   const btn = document.getElementById("submit");
   btn.disabled = true; status.textContent = "Sending…";
   try {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 20000);
     const r = await fetch("https://formsubmit.co/ajax/" + EMAIL_TO, {
-      method:"POST",
+      method:"POST", signal: ac.signal,
       headers:{ "Content-Type":"application/json", "Accept":"application/json" },
       body: JSON.stringify({
         _subject: "Grocery list – " + new Date().toLocaleDateString(),
@@ -254,11 +256,12 @@ document.getElementById("submit").onclick = async () => {
         list: summary(),
       }),
     });
+    clearTimeout(timer);
     const j = await r.json().catch(() => ({}));
     if (!r.ok || String(j.success) === "false") throw new Error(j.message || r.status);
     status.textContent = "✅ Sent! Check your inbox.";
   } catch (e) {
-    status.textContent = "Couldn't send (" + e.message + "). Use the Email app or WhatsApp button instead.";
+    status.textContent = "Couldn't send (" + (e.name === "AbortError" ? "no reply from the email service after 20s" : e.message) + "). Use the Email app or WhatsApp button instead.";
   }
   btn.disabled = false;
 };
