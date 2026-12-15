@@ -57,19 +57,41 @@
 // FormSubmit gives you so your address is not visible in the page source.
 const EMAIL_TO = "shaunak7567@gmail.com";
 
-// Shops per category: where to pick it up on the way, and where to order online.
+// Shops per category, US and India: where to pick it up on the way, and where to order online.
 const CATEGORIES = [
-  { id:"veg",    name:"Vegetables & Herbs", shop:"Bhaji mandai / vegetable vendor", online:"Blinkit, Zepto, Swiggy Instamart, BigBasket" },
-  { id:"dairy",  name:"Dairy",              shop:"Dairy shop / Amul parlour",        online:"Blinkit, Zepto, Instamart, Country Delight" },
-  { id:"grain",  name:"Grains, Flours & Rawa", shop:"Kirana store / D-Mart",         online:"BigBasket, Amazon Fresh, JioMart, Blinkit" },
-  { id:"dal",    name:"Dals & Pulses",      shop:"Kirana store / D-Mart",            online:"BigBasket, Amazon Fresh, JioMart, Blinkit" },
-  { id:"upvas",  name:"Upvas (Fasting)",    shop:"Kirana store / D-Mart",            online:"BigBasket, Amazon Fresh, Blinkit" },
-  { id:"spice",  name:"Spices & Masalas",   shop:"Kirana store / D-Mart",            online:"BigBasket, Amazon, Blinkit, Zepto" },
-  { id:"bakery", name:"Bread & Bakery",     shop:"Local bakery / kirana store",      online:"Blinkit, Zepto, Instamart" },
-  { id:"snack",  name:"Snacks & Instant",   shop:"Kirana store / D-Mart / Chitale-type sweet mart", online:"Blinkit, Zepto, Amazon, BigBasket" },
-  { id:"chinese",name:"Indian Chinese, Sauces & Pasta", shop:"Supermarket / D-Mart", online:"Blinkit, Zepto, BigBasket, Amazon" },
-  { id:"frozen", name:"Frozen",             shop:"Supermarket / D-Mart / Star Bazaar", online:"Blinkit, Zepto, Instamart, BigBasket" },
-  { id:"pooja",  name:"Pooja & Household",  shop:"Kirana store / pooja shop",        online:"Amazon, Blinkit, BigBasket" },
+  { id:"veg",    name:"Vegetables & Herbs",
+    inBuy:"Bhaji mandai / vegetable vendor", inOrder:"Blinkit, Zepto, Instamart, BigBasket",
+    usBuy:"Patel Brothers / Indian store, Costco, Safeway", usOrder:"Weee!, Instacart, Amazon Fresh" },
+  { id:"dairy",  name:"Dairy",
+    inBuy:"Dairy shop / Amul parlour", inOrder:"Blinkit, Zepto, Instamart, Country Delight",
+    usBuy:"Any supermarket; Indian store for paneer & Amul", usOrder:"Weee!, Instacart, Amazon Fresh" },
+  { id:"grain",  name:"Grains, Flours & Rawa",
+    inBuy:"Kirana store / D-Mart", inOrder:"Blinkit, Zepto, Instamart, BigBasket",
+    usBuy:"Patel Brothers / Indian store, Costco (rice)", usOrder:"Weee!, Amazon, Instacart, iShopIndian" },
+  { id:"dal",    name:"Dals & Pulses",
+    inBuy:"Kirana store / D-Mart", inOrder:"Blinkit, Zepto, Instamart, BigBasket",
+    usBuy:"Patel Brothers / Indian store", usOrder:"Weee!, Amazon, Instacart, iShopIndian" },
+  { id:"upvas",  name:"Upvas (Fasting)",
+    inBuy:"Kirana store / D-Mart", inOrder:"Blinkit, Zepto, Instamart, BigBasket",
+    usBuy:"Patel Brothers / Indian store", usOrder:"Weee!, Amazon, iShopIndian" },
+  { id:"spice",  name:"Spices & Masalas",
+    inBuy:"Kirana store / D-Mart", inOrder:"Blinkit, Zepto, Instamart, BigBasket",
+    usBuy:"Patel Brothers / Indian store", usOrder:"Weee!, Amazon, Instacart, iShopIndian" },
+  { id:"bakery", name:"Bread & Bakery",
+    inBuy:"Local bakery / kirana store", inOrder:"Blinkit, Zepto, Instamart",
+    usBuy:"Supermarket; Indian store for khari", usOrder:"Instacart, Weee!, Amazon Fresh" },
+  { id:"snack",  name:"Snacks & Instant",
+    inBuy:"Kirana store / D-Mart", inOrder:"Blinkit, Zepto, Instamart, BigBasket",
+    usBuy:"Patel Brothers / Indian store", usOrder:"Weee!, Amazon, iShopIndian" },
+  { id:"chinese",name:"Indian Chinese, Sauces & Pasta",
+    inBuy:"Supermarket / D-Mart", inOrder:"Blinkit, Zepto, Instamart, BigBasket",
+    usBuy:"Indian store (Ching's sauces), any supermarket", usOrder:"Weee!, Amazon, Instacart" },
+  { id:"frozen", name:"Frozen",
+    inBuy:"Supermarket / D-Mart", inOrder:"Blinkit, Zepto, Instamart, BigBasket",
+    usBuy:"Indian store, Trader Joe's, Costco", usOrder:"Instacart, Weee!" },
+  { id:"pooja",  name:"Pooja & Household",
+    inBuy:"Kirana store / pooja shop", inOrder:"Blinkit, Zepto, Instamart, Amazon",
+    usBuy:"Patel Brothers / Indian store", usOrder:"Amazon, Weee!" },
 ];
 
 // [category, Hindi, Marathi, English]
@@ -160,7 +182,7 @@ function render() {
     const sec = document.createElement("section");
     sec.dataset.cat = c.id;
     sec.innerHTML = `<h2>${c.name} <small>Hindi · Marathi · English</small></h2>
-      <div class="shops">📍 Buy: ${c.shop} &nbsp;|&nbsp; 📱 Order: ${c.online}</div>`;
+      <div class="shops">🇺🇸 <b>US</b> · Buy: ${c.usBuy} · Order: ${c.usOrder}<br>🇮🇳 <b>India</b> · Buy: ${c.inBuy} · Order: ${c.inOrder}</div>`;
     for (const it of ITEMS.filter(i => i[0] === c.id)) sec.appendChild(row(it));
     list.appendChild(sec);
   }
@@ -207,7 +229,7 @@ function summary() {
   for (const c of CATEGORIES) {
     const picked = ITEMS.filter(i => i[0] === c.id && key(i) in state);
     if (!picked.length) continue;
-    lines.push(`\n${c.name.toUpperCase()}  (Buy: ${c.shop} | Order: ${c.online})`);
+    lines.push(`\n${c.name.toUpperCase()}\n  US: buy at ${c.usBuy} | order on ${c.usOrder}\n  India: buy at ${c.inBuy} | order on ${c.inOrder}`);
     for (const i of picked) lines.push(`- ${i[1]} / ${i[2]} / ${i[3]}${state[key(i)] ? "  x " + state[key(i)] : ""}`);
   }
   const extras = Object.keys(state).filter(k => k.startsWith("extra:"));
@@ -225,7 +247,7 @@ document.getElementById("submit").onclick = async () => {
       method:"POST",
       headers:{ "Content-Type":"application/json", "Accept":"application/json" },
       body: JSON.stringify({
-        _subject: "Grocery list – " + new Date().toLocaleDateString("en-IN"),
+        _subject: "Grocery list – " + new Date().toLocaleDateString(),
         _template: "box",
         _captcha: "false",
         items: Object.keys(state).length + " items",
