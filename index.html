@@ -239,32 +239,36 @@ function summary() {
 
 const status = document.getElementById("status");
 
-document.getElementById("submit").onclick = async () => {
-  const btn = document.getElementById("submit");
-  btn.disabled = true; status.textContent = "Sending…";
-  try {
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 20000);
-    const r = await fetch("https://formsubmit.co/ajax/" + EMAIL_TO, {
-      method:"POST", signal: ac.signal,
-      headers:{ "Content-Type":"application/json", "Accept":"application/json" },
-      body: JSON.stringify({
-        _subject: "Grocery list – " + new Date().toLocaleDateString(),
-        _template: "box",
-        _captcha: "false",
-        items: Object.keys(state).length + " items",
-        list: summary(),
-      }),
-    });
-    clearTimeout(timer);
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || String(j.success) === "false") throw new Error(j.message || r.status);
-    status.textContent = "✅ Sent! Check your inbox.";
-  } catch (e) {
-    status.textContent = "Couldn't send (" + (e.name === "AbortError" ? "no reply from the email service after 20s" : e.message) + "). Use the Email app or WhatsApp button instead.";
+// Submit with a normal form POST to FormSubmit (more reliable than its AJAX endpoint,
+// which can hang). FormSubmit emails the list, then sends the browser back here with ?sent=1.
+document.getElementById("submit").onclick = () => {
+  document.getElementById("submit").disabled = true;
+  status.textContent = "Sending…";
+  const back = location.origin + location.pathname + "?sent=1";
+  const fields = {
+    _subject: "Grocery list – " + new Date().toLocaleDateString(),
+    _template: "box",
+    _captcha: "false",
+    _next: back,
+    items: Object.keys(state).length + " items",
+    list: summary(),
+  };
+  const f = document.createElement("form");
+  f.method = "POST";
+  f.action = "https://formsubmit.co/" + EMAIL_TO;
+  for (const [k, v] of Object.entries(fields)) {
+    const t = document.createElement("textarea");
+    t.name = k; t.value = v; f.appendChild(t);
   }
-  btn.disabled = false;
+  f.style.display = "none";
+  document.body.appendChild(f);
+  f.submit();
 };
+
+if (new URLSearchParams(location.search).get("sent") === "1") {
+  status.textContent = "✅ Sent! Check your inbox.";
+  history.replaceState(null, "", location.pathname);
+}
 
 document.getElementById("mail").onclick = () => {
   location.href = "mailto:" + EMAIL_TO + "?subject=" + encodeURIComponent("Grocery list") + "&body=" + encodeURIComponent(summary());
