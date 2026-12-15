@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grocery List</title>
+<style>
+  :root { --bg:#faf7f2; --card:#fff; --ink:#2b2b2b; --muted:#6b6b6b; --accent:#d9480f; --line:#ece6dc; --sel:#fff4e6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:5; background:var(--accent); color:#fff; padding:12px 16px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:1.2rem; margin:0; flex:1; }
+  header input { padding:8px 10px; border-radius:8px; border:0; min-width:180px; flex:1; font-size:1rem; }
+  main { max-width:900px; margin:0 auto; padding:12px 12px 120px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; margin:14px 0; overflow:hidden; }
+  section h2 { margin:0; padding:10px 14px; font-size:1rem; background:#fbefe4; display:flex; justify-content:space-between; }
+  section h2 small { color:var(--muted); font-weight:normal; font-size:.8rem; }
+  .shops { padding:6px 14px; font-size:.8rem; color:var(--muted); border-bottom:1px solid var(--line); }
+  label.item { display:grid; grid-template-columns:28px 1fr auto; gap:8px; align-items:center; padding:9px 14px; border-bottom:1px solid var(--line); cursor:pointer; }
+  label.item:last-child { border-bottom:0; }
+  label.item.on { background:var(--sel); }
+  label.item input[type=checkbox] { width:20px; height:20px; accent-color:var(--accent); }
+  .names b { display:block; }
+  .names span { font-size:.85rem; color:var(--muted); }
+  .qty { width:80px; padding:6px; border:1px solid var(--line); border-radius:6px; font-size:.9rem; visibility:hidden; }
+  label.item.on .qty { visibility:visible; }
+  .extra { padding:10px 14px; display:flex; gap:8px; }
+  .extra input { flex:1; padding:8px; border:1px solid var(--line); border-radius:6px; }
+  footer { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); padding:10px 12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
+  footer .count { font-weight:600; margin-right:auto; }
+  button { padding:10px 14px; border-radius:8px; border:1px solid var(--accent); background:#fff; color:var(--accent); font-size:.95rem; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  #status { width:100%; text-align:center; font-size:.9rem; color:var(--muted); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛒 Grocery List</h1>
+  <input id="search" type="search" placeholder="Search in English, Hindi or Marathi…">
+</header>
+<main id="list"></main>
+<footer>
+  <span class="count" id="count">0 selected</span>
+  <button id="clear">Clear</button>
+  <button id="whatsapp">WhatsApp</button>
+  <button id="mail">Email app</button>
+  <button id="submit" class="primary">Submit</button>
+  <div id="status"></div>
+</footer>
+
+<script>
+// ---- Settings ----
+// Where the list is emailed. FormSubmit (formsubmit.co) sends the first submission as an
+// activation email; after you click "Activate", you can replace this with the random alias
+// FormSubmit gives you so your address is not visible in the page source.
+const EMAIL_TO = "shaunak7567@gmail.com";
+
+// Shops per category: where to pick it up on the way, and where to order online.
+const CATEGORIES = [
+  { id:"veg",    name:"Vegetables & Herbs", shop:"Bhaji mandai / vegetable vendor", online:"Blinkit, Zepto, Swiggy Instamart, BigBasket" },
+  { id:"dairy",  name:"Dairy",              shop:"Dairy shop / Amul parlour",        online:"Blinkit, Zepto, Instamart, Country Delight" },
+  { id:"grain",  name:"Grains, Flours & Rawa", shop:"Kirana store / D-Mart",         online:"BigBasket, Amazon Fresh, JioMart, Blinkit" },
+  { id:"dal",    name:"Dals & Pulses",      shop:"Kirana store / D-Mart",            online:"BigBasket, Amazon Fresh, JioMart, Blinkit" },
+  { id:"upvas",  name:"Upvas (Fasting)",    shop:"Kirana store / D-Mart",            online:"BigBasket, Amazon Fresh, Blinkit" },
+  { id:"spice",  name:"Spices & Masalas",   shop:"Kirana store / D-Mart",            online:"BigBasket, Amazon, Blinkit, Zepto" },
+  { id:"bakery", name:"Bread & Bakery",     shop:"Local bakery / kirana store",      online:"Blinkit, Zepto, Instamart" },
+  { id:"snack",  name:"Snacks & Instant",   shop:"Kirana store / D-Mart / Chitale-type sweet mart", online:"Blinkit, Zepto, Amazon, BigBasket" },
+  { id:"chinese",name:"Indian Chinese, Sauces & Pasta", shop:"Supermarket / D-Mart", online:"Blinkit, Zepto, BigBasket, Amazon" },
+  { id:"frozen", name:"Frozen",             shop:"Supermarket / D-Mart / Star Bazaar", online:"Blinkit, Zepto, Instamart, BigBasket" },
+  { id:"pooja",  name:"Pooja & Household",  shop:"Kirana store / pooja shop",        online:"Amazon, Blinkit, BigBasket" },
+];
+
+// [category, Hindi, Marathi, English]
+const ITEMS = [
+  ["veg","Methi","Methi","Fenugreek leaves"],
+  ["veg","Palak","Palak","Spinach"],
+  ["veg","Pudina","Pudina","Mint leaves"],
+  ["veg","Hara Dhaniya","Kothimbir","Coriander leaves (cilantro)"],
+  ["veg","Kheera","Kakdi","Cucumber"],
+  ["veg","Turai","Dodka","Ridge gourd"],
+  ["veg","Kundru","Tondli","Ivy gourd"],
+  ["veg","Hari Mirch","Mirchi","Green chillies"],
+  ["veg","Shimla Mirch","Dhobli Mirchi (Capsicum)","Capsicum (bell pepper)"],
+  ["veg","Gajar","Gajar","Carrot"],
+  ["veg","Patta Gobhi","Kobi","Cabbage"],
+  ["veg","Phool Gobhi","Flower (Phulkobi)","Cauliflower"],
+  ["veg","Tamatar","Tomato","Tomato"],
+  ["veg","Pyaaz","Kanda","Onion"],
+  ["veg","Aloo","Batata","Potato"],
+
+  ["dairy","Doodh","Dudh","Milk"],
+  ["dairy","Dahi","Dahi","Curd (yogurt)"],
+  ["dairy","Chhaachh","Taak","Buttermilk"],
+  ["dairy","Paneer","Paneer","Cottage cheese (paneer)"],
+  ["dairy","Amul Makkhan","Amul Loni (Butter)","Amul butter (salted)"],
+  ["dairy","Bina Namak ka Makkhan","Unsalted Loni","Unsalted butter"],
+
+  ["grain","Gehun ka Atta","Kanik","Whole wheat flour"],
+  ["grain","Chawal","Tandul","Rice"],
+  ["grain","Moti Suji","Upma Rawa (Jaad Rawa)","Coarse semolina"],
+  ["grain","Bareek Suji","Barik Rawa","Fine semolina"],
+  ["grain","Besan","Besan (Daalicha Peeth)","Gram flour"],
+  ["grain","Poha","Pohe","Flattened rice"],
+
+  ["dal","Moong Dal","Mug Dal","Split green gram (moong dal)"],
+  ["dal","Masoor Dal","Masoor Dal","Red lentils"],
+  ["dal","Chana","Harbhara (Chane)","Chickpeas"],
+  ["dal","Rajma","Rajma","Kidney beans"],
+
+  ["upvas","Moongphali","Shengdane","Peanuts (groundnuts)"],
+  ["upvas","Sabudana","Sabudana","Sago (tapioca pearls)"],
+  ["upvas","Samak Chawal","Bhagar (Vari Tandul)","Barnyard millet"],
+
+  ["spice","Kashmiri Lal Mirch","Kashmiri Mirchi Pud","Kashmiri red chilli powder"],
+  ["spice","Lal Mirch Powder","Lal Tikhat","Red chilli powder"],
+  ["spice","Jeera","Jire","Cumin seeds"],
+  ["spice","Rai","Mohri","Mustard seeds"],
+  ["spice","Garam Masala","Garam Masala","Garam masala"],
+  ["spice","Sambar Masala","Sambar Masala","Sambar masala"],
+  ["spice","Pav Bhaji Masala","Pav Bhaji Masala","Pav bhaji masala"],
+  ["spice","Chaat Masala","Chaat Masala","Chaat masala"],
+  ["spice","Kala Namak","Paade Lon","Black salt"],
+  ["spice","Namak","Meeth","Salt"],
+  ["spice","Gud","Gul","Jaggery"],
+
+  ["bakery","Double Roti / Bread","Bread","Bread"],
+  ["bakery","Khari","Khari","Khari (puff pastry biscuits)"],
+  ["bakery","Jam / Spread","Jam / Spread","Bread spread"],
+  ["bakery","Moongphali Makkhan","Shengdana Butter","Peanut butter"],
+
+  ["snack","Biscuit","Biscuit","Biscuits"],
+  ["snack","Maggi","Maggi","Maggi instant noodles"],
+  ["snack","Masala Chana","Masala Chane","Spiced roasted chickpeas"],
+  ["snack","Teekhe Kele ke Chips","Tikhat Kelyache Chips","Spicy banana chips"],
+  ["snack","Golgappe / Pani Puri","Pani Puri","Pani puri (puris + masala)"],
+
+  ["chinese","Sirka","Vinegar","Vinegar"],
+  ["chinese","Soy Sauce","Soy Sauce","Soy sauce"],
+  ["chinese","Chilli Sauce","Chilli Sauce","Chilli sauce (Indian Chinese)"],
+  ["chinese","Hakka Noodles","Hakka Noodles","Hakka noodles"],
+  ["chinese","Pasta","Pasta","Pasta"],
+
+  ["frozen","Frozen Mix Sabzi","Frozen Mix Bhaji","Frozen mixed vegetables"],
+  ["frozen","Frozen Sweet Corn","Frozen Sweet Corn (Makka)","Frozen sweet corn"],
+  ["frozen","Frozen Matar","Frozen Vatane (Matar)","Frozen green peas"],
+
+  ["pooja","Agarbatti","Udbatti","Incense sticks"],
+];
+
+// ---- Rendering ----
+const list = document.getElementById("list");
+const state = JSON.parse(localStorage.getItem("grocery-state") || "{}"); // key -> qty ("" if selected without qty)
+const key = it => it[3];
+
+function render() {
+  list.innerHTML = "";
+  for (const c of CATEGORIES) {
+    const sec = document.createElement("section");
+    sec.dataset.cat = c.id;
+    sec.innerHTML = `<h2>${c.name} <small>Hindi · Marathi · English</small></h2>
+      <div class="shops">📍 Buy: ${c.shop} &nbsp;|&nbsp; 📱 Order: ${c.online}</div>`;
+    for (const it of ITEMS.filter(i => i[0] === c.id)) sec.appendChild(row(it));
+    list.appendChild(sec);
+  }
+  // free-text extra items
+  const sec = document.createElement("section");
+  sec.innerHTML = `<h2>Something else?</h2><div class="extra"><input id="extraName" placeholder="Item name"><button id="extraAdd">Add</button></div>`;
+  list.appendChild(sec);
+  for (const k of Object.keys(state)) if (k.startsWith("extra:")) sec.appendChild(row(["extra","","",k.slice(6)], true));
+  sec.querySelector("#extraAdd").onclick = () => {
+    const v = sec.querySelector("#extraName").value.trim();
+    if (!v) return;
+    state["extra:" + v] = state["extra:" + v] || "";
+    save(); render();
+  };
+  update();
+}
+
+function row(it, extra) {
+  const k = extra ? "extra:" + it[3] : key(it);
+  const on = k in state;
+  const el = document.createElement("label");
+  el.className = "item" + (on ? " on" : "");
+  el.dataset.search = it.slice(1).join(" ").toLowerCase();
+  el.innerHTML = `<input type="checkbox" ${on ? "checked" : ""}>
+    <div class="names"><b>${it[1] ? it[1] + " · " + it[2] : it[3]}</b>${it[1] ? `<span>${it[3]}</span>` : ""}</div>
+    <input class="qty" placeholder="Qty" value="${on ? (state[k] || "") : ""}">`;
+  const cb = el.querySelector("input[type=checkbox]"), q = el.querySelector(".qty");
+  cb.onchange = () => { if (cb.checked) state[k] = q.value; else delete state[k]; el.classList.toggle("on", cb.checked); save(); update(); };
+  q.onclick = e => e.preventDefault();
+  q.oninput = () => { if (k in state) { state[k] = q.value; save(); } };
+  return el;
+}
+
+function save() { localStorage.setItem("grocery-state", JSON.stringify(state)); }
+
+function update() {
+  const n = Object.keys(state).length;
+  document.getElementById("count").textContent = n + " selected";
+  for (const id of ["submit","whatsapp","mail","clear"]) document.getElementById(id).disabled = n === 0;
+}
+
+function summary() {
+  const lines = [];
+  for (const c of CATEGORIES) {
+    const picked = ITEMS.filter(i => i[0] === c.id && key(i) in state);
+    if (!picked.length) continue;
+    lines.push(`\n${c.name.toUpperCase()}  (Buy: ${c.shop} | Order: ${c.online})`);
+    for (const i of picked) lines.push(`- ${i[1]} / ${i[2]} / ${i[3]}${state[key(i)] ? "  x " + state[key(i)] : ""}`);
+  }
+  const extras = Object.keys(state).filter(k => k.startsWith("extra:"));
+  if (extras.length) { lines.push("\nOTHER"); for (const k of extras) lines.push(`- ${k.slice(6)}${state[k] ? "  x " + state[k] : ""}`); }
+  return lines.join("\n").trim();
+}
+
+const status = document.getElementById("status");
+
+document.getElementById("submit").onclick = async () => {
+  const btn = document.getElementById("submit");
+  btn.disabled = true; status.textContent = "Sending…";
+  try {
+    const r = await fetch("https://formsubmit.co/ajax/" + EMAIL_TO, {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", "Accept":"application/json" },
+      body: JSON.stringify({
+        _subject: "Grocery list – " + new Date().toLocaleDateString("en-IN"),
+        _template: "box",
+        _captcha: "false",
+        items: Object.keys(state).length + " items",
+        list: summary(),
+      }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || String(j.success) === "false") throw new Error(j.message || r.status);
+    status.textContent = "✅ Sent! Check your inbox.";
+  } catch (e) {
+    status.textContent = "Couldn't send (" + e.message + "). Use the Email app or WhatsApp button instead.";
+  }
+  btn.disabled = false;
+};
+
+document.getElementById("mail").onclick = () => {
+  location.href = "mailto:" + EMAIL_TO + "?subject=" + encodeURIComponent("Grocery list") + "&body=" + encodeURIComponent(summary());
+};
+document.getElementById("whatsapp").onclick = () => {
+  window.open("https://wa.me/?text=" + encodeURIComponent("🛒 Grocery list\n\n" + summary()), "_blank");
+};
+document.getElementById("clear").onclick = () => {
+  for (const k of Object.keys(state)) delete state[k];
+  save(); render(); status.textContent = "";
+};
+document.getElementById("search").oninput = e => {
+  const q = e.target.value.toLowerCase().trim();
+  for (const s of list.querySelectorAll("section[data-cat]")) {
+    let any = false;
+    for (const r of s.querySelectorAll("label.item")) { const m = !q || r.dataset.search.includes(q); r.classList.toggle("hidden", !m); any ||= m; }
+    s.classList.toggle("hidden", !any);
+  }
+};
+
+render();
+</script>
+</body>
+</html>
