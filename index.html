@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Phone app: lets the page be installed on the home screen (iPhone and Android) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#d9480f">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Groceries">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Grocery List</title>
 <style>
   :root { --bg:#faf7f2; --card:#fff; --ink:#2b2b2b; --muted:#6b6b6b; --accent:#d9480f; --line:#ece6dc; --sel:#fff4e6; }
@@ -33,6 +42,11 @@
   button:disabled { opacity:.5; cursor:default; }
   #status { width:100%; text-align:center; font-size:.9rem; color:var(--muted); }
   .hidden { display:none !important; }
+  /* Phone app: keep clear of the notch and home bar */
+  header { padding-top:max(12px, env(safe-area-inset-top)); padding-left:max(16px, env(safe-area-inset-left)); padding-right:max(16px, env(safe-area-inset-right)); }
+  footer { padding-bottom:max(10px, env(safe-area-inset-bottom)); }
+  #install { width:100%; display:flex; gap:8px; align-items:center; justify-content:center; font-size:.85rem; color:var(--muted); }
+  #install button { padding:6px 12px; font-size:.85rem; }
 </style>
 </head>
 <body>
@@ -48,6 +62,7 @@
   <button id="mail">Email app</button>
   <button id="submit" class="primary">Submit</button>
   <div id="status"></div>
+  <div id="install" class="hidden"></div>
 </footer>
 
 <script>
@@ -106,6 +121,7 @@ const ITEMS = [
   ["veg","Hari Mirch","Mirchi","Green chillies"],
   ["veg","Shimla Mirch","Dhobli Mirchi (Capsicum)","Capsicum (bell pepper)"],
   ["veg","Gajar","Gajar","Carrot"],
+  ["veg","Chukandar","Beet","Beetroot"],
   ["veg","Patta Gobhi","Kobi","Cabbage"],
   ["veg","Phool Gobhi","Flower (Phulkobi)","Cauliflower"],
   ["veg","Tamatar","Tomato","Tomato"],
@@ -293,6 +309,28 @@ document.getElementById("search").oninput = e => {
     s.classList.toggle("hidden", !any);
   }
 };
+
+// ---- Phone app: offline support and "install" hint ----
+if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js");
+(function () {
+  const box = document.getElementById("install");
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (standalone || localStorage.getItem("install-dismissed")) return;
+  const hide = () => { box.classList.add("hidden"); localStorage.setItem("install-dismissed", "1"); };
+  const show = (html) => {
+    box.innerHTML = html + ' <button id="installNo">Not now</button>';
+    box.classList.remove("hidden");
+    document.getElementById("installNo").onclick = hide;
+  };
+  let prompt;
+  addEventListener("beforeinstallprompt", e => {           // Android / Chrome
+    e.preventDefault(); prompt = e;
+    show('<span>Use this as an app on your phone</span> <button id="installYes" class="primary">Install</button>');
+    document.getElementById("installYes").onclick = async () => { prompt.prompt(); await prompt.userChoice; hide(); };
+  });
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent))       // iPhone: no install button, show steps
+    show('<span>To install: tap Share <b>⬆︎</b> then <b>Add to Home Screen</b></span>');
+})();
 
 render();
 </script>
