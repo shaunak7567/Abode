@@ -1,6 +1,6 @@
 // Lets the grocery list open with no internet (e.g. in a store with weak signal).
 // Network first, so list updates show up as soon as you are online; cached copy otherwise.
-const CACHE = "grocery-v1";
+const CACHE = "grocery-v2";
 const FILES = ["./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
 

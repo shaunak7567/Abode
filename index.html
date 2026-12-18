@@ -33,6 +33,8 @@
   .names span { font-size:.85rem; color:var(--muted); }
   .qty { width:80px; padding:6px; border:1px solid var(--line); border-radius:6px; font-size:.9rem; visibility:hidden; }
   label.item.on .qty { visibility:visible; }
+  .note { grid-column:2 / 4; display:none; width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:.9rem; }
+  label.item.on .note { display:block; }
   .extra { padding:10px 14px; display:flex; gap:8px; }
   .extra input { flex:1; padding:8px; border:1px solid var(--line); border-radius:6px; }
   footer { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); padding:10px 12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
@@ -195,6 +197,8 @@ const ITEMS = [
 // ---- Rendering ----
 const list = document.getElementById("list");
 const state = JSON.parse(localStorage.getItem("grocery-state") || "{}"); // key -> qty ("" if selected without qty)
+const notes = JSON.parse(localStorage.getItem("grocery-notes") || "{}"); // key -> note for this trip (brand, size, etc.)
+const noteText = k => notes[k] ? "  (note: " + notes[k] + ")" : "";
 const key = it => it[3];
 
 function render() {
@@ -229,15 +233,19 @@ function row(it, extra) {
   el.dataset.search = it.slice(1).join(" ").toLowerCase();
   el.innerHTML = `<input type="checkbox" ${on ? "checked" : ""}>
     <div class="names"><b>${it[1] ? it[1] + " · " + it[2] : it[3]}</b>${it[1] ? `<span>${it[3]}</span>` : ""}</div>
-    <input class="qty" placeholder="Qty" value="${on ? (state[k] || "") : ""}">`;
-  const cb = el.querySelector("input[type=checkbox]"), q = el.querySelector(".qty");
-  cb.onchange = () => { if (cb.checked) state[k] = q.value; else delete state[k]; el.classList.toggle("on", cb.checked); save(); update(); };
+    <input class="qty" placeholder="Qty" value="${on ? (state[k] || "") : ""}">
+    <input class="note" placeholder="Note (brand, size, anything else)">`;
+  const cb = el.querySelector("input[type=checkbox]"), q = el.querySelector(".qty"), n = el.querySelector(".note");
+  if (on) n.value = notes[k] || "";
+  cb.onchange = () => { if (cb.checked) state[k] = q.value; else { delete state[k]; delete notes[k]; n.value = ""; } el.classList.toggle("on", cb.checked); save(); update(); };
+  n.onclick = e => e.preventDefault();
+  n.oninput = () => { if (k in state) { if (n.value.trim()) notes[k] = n.value.trim(); else delete notes[k]; save(); } };
   q.onclick = e => e.preventDefault();
   q.oninput = () => { if (k in state) { state[k] = q.value; save(); } };
   return el;
 }
 
-function save() { localStorage.setItem("grocery-state", JSON.stringify(state)); }
+function save() { localStorage.setItem("grocery-state", JSON.stringify(state)); localStorage.setItem("grocery-notes", JSON.stringify(notes)); }
 
 function update() {
   const n = Object.keys(state).length;
@@ -251,10 +259,10 @@ function summary() {
     const picked = ITEMS.filter(i => i[0] === c.id && key(i) in state);
     if (!picked.length) continue;
     lines.push(`\n${c.name.toUpperCase()}\n  US: buy at ${c.usBuy} | order on ${c.usOrder}\n  India: buy at ${c.inBuy} | order on ${c.inOrder}`);
-    for (const i of picked) lines.push(`- ${i[1]} / ${i[2]} / ${i[3]}${state[key(i)] ? "  x " + state[key(i)] : ""}`);
+    for (const i of picked) lines.push(`- ${i[1]} / ${i[2]} / ${i[3]}${state[key(i)] ? "  x " + state[key(i)] : ""}${noteText(key(i))}`);
   }
   const extras = Object.keys(state).filter(k => k.startsWith("extra:"));
-  if (extras.length) { lines.push("\nOTHER"); for (const k of extras) lines.push(`- ${k.slice(6)}${state[k] ? "  x " + state[k] : ""}`); }
+  if (extras.length) { lines.push("\nOTHER"); for (const k of extras) lines.push(`- ${k.slice(6)}${state[k] ? "  x " + state[k] : ""}${noteText(k)}`); }
   return lines.join("\n").trim();
 }
 
@@ -299,6 +307,7 @@ document.getElementById("whatsapp").onclick = () => {
 };
 document.getElementById("clear").onclick = () => {
   for (const k of Object.keys(state)) delete state[k];
+  for (const k of Object.keys(notes)) delete notes[k];
   save(); render(); status.textContent = "";
 };
 document.getElementById("search").oninput = e => {
