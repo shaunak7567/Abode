@@ -35,6 +35,29 @@
   label.item.on .qty { visibility:visible; }
   .note { grid-column:2 / 4; display:none; width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:.9rem; }
   label.item.on .note { display:block; }
+  .vendor { grid-column:2 / 4; display:none; width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:.9rem; background:#fff; color:var(--ink); }
+  label.item.on .vendor { display:block; }
+  .region { display:flex; border:1px solid rgba(255,255,255,.7); border-radius:8px; overflow:hidden; }
+  .region button { border:0; border-radius:0; background:transparent; color:#fff; padding:7px 10px; font-size:.85rem; }
+  .region button.on { background:#fff; color:var(--accent); font-weight:600; }
+  /* Table of the ticked items */
+  #tableView { position:fixed; inset:0; z-index:20; background:var(--bg); overflow:auto; padding:max(12px, env(safe-area-inset-top)) 12px max(24px, env(safe-area-inset-bottom)); }
+  #tableView .bar { display:flex; gap:8px; align-items:center; max-width:900px; margin:0 auto 10px; }
+  #tableView .bar h2 { flex:1; margin:0; font-size:1.15rem; }
+  .vgroup { max-width:900px; margin:0 auto 14px; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .vgroup h3 { margin:0; padding:10px 12px; background:#fbefe4; font-size:1rem; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .vgroup h3 a { font-size:.85rem; font-weight:600; color:#fff; background:var(--accent); padding:6px 10px; border-radius:6px; text-decoration:none; white-space:nowrap; }
+  .vgroup h3 small { font-weight:normal; color:var(--muted); font-size:.8rem; }
+  .vgroup table { width:100%; border-collapse:collapse; font-size:.92rem; table-layout:fixed; }
+  .vgroup th:nth-child(1) { width:46%; } .vgroup th:nth-child(2) { width:22%; }
+  .vgroup td { overflow-wrap:anywhere; }
+  .vgroup th { text-align:left; font-size:.75rem; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); padding:6px 12px; border-bottom:1px solid var(--line); }
+  .vgroup td { padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .vgroup tr:last-child td { border-bottom:0; }
+  .vgroup td span { display:block; color:var(--muted); font-size:.8rem; }
+  .vgroup td.q { white-space:nowrap; font-weight:600; }
+  .vgroup td.n { color:#5a4a3a; font-style:italic; }
+  @media print { header, main, footer, #tableView .bar button { display:none !important; } #tableView { position:static; } }
   .extra { padding:10px 14px; display:flex; gap:8px; }
   .extra input { flex:1; padding:8px; border:1px solid var(--line); border-radius:6px; }
   footer { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); padding:10px 12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
@@ -55,11 +78,14 @@
 <header>
   <h1>🛒 Grocery List</h1>
   <input id="search" type="search" placeholder="Search in English, Hindi or Marathi…">
+  <div class="region" title="Which shops to offer for each item"><button data-r="us">🇺🇸 US</button><button data-r="in">🇮🇳 India</button></div>
 </header>
 <main id="list"></main>
+<div id="tableView" class="hidden"></div>
 <footer>
   <span class="count" id="count">0 selected</span>
   <button id="clear">Clear</button>
+  <button id="table">Table</button>
   <button id="whatsapp">WhatsApp</button>
   <button id="mail">Email app</button>
   <button id="submit" class="primary">Submit</button>
@@ -110,6 +136,52 @@ const CATEGORIES = [
     inBuy:"Kirana store / pooja shop", inOrder:"Blinkit, Zepto, Instamart, Amazon",
     usBuy:"Patel Brothers / Indian store", usOrder:"Amazon, Weee!" },
 ];
+
+// Vendors you can set as an item's preferred place to buy.
+// url: official site / sign-in page for placing an online order (null for a local shop).
+// online: true if you can order there online; false means you buy in the store.
+const VENDORS = {
+  // US
+  costco:      { r:"us", name:"Costco",            online:true,  url:"https://www.costco.com/LogonForm" },
+  weee:        { r:"us", name:"Weee!",             online:true,  url:"https://www.sayweee.com/" },
+  instacart:   { r:"us", name:"Instacart",         online:true,  url:"https://www.instacart.com/login" },
+  amazonfresh: { r:"us", name:"Amazon Fresh",      online:true,  url:"https://www.amazon.com/fresh" },
+  amazon:      { r:"us", name:"Amazon",            online:true,  url:"https://www.amazon.com/your-account" },
+  ishop:       { r:"us", name:"iShopIndian",       online:true,  url:"https://www.ishopindian.com/" },
+  safeway:     { r:"us", name:"Safeway",           online:true,  url:"https://www.safeway.com/" },
+  patel:       { r:"us", name:"Patel Brothers",    online:false, url:"https://www.patelbros.com/locations" },
+  traderjoes:  { r:"us", name:"Trader Joe's",      online:false, url:"https://www.traderjoes.com/" },
+  indianstore: { r:"us", name:"Local Indian store", online:false, url:null },
+  supermarket: { r:"us", name:"Any supermarket",   online:false, url:null },
+  // India
+  blinkit:     { r:"in", name:"Blinkit",           online:true,  url:"https://blinkit.com/" },
+  zepto:       { r:"in", name:"Zepto",             online:true,  url:"https://www.zeptonow.com/" },
+  instamart:   { r:"in", name:"Swiggy Instamart",  online:true,  url:"https://www.swiggy.com/instamart" },
+  bigbasket:   { r:"in", name:"BigBasket",         online:true,  url:"https://www.bigbasket.com/" },
+  countrydelight:{ r:"in", name:"Country Delight", online:true,  url:"https://www.countrydelight.in/" },
+  amazonin:    { r:"in", name:"Amazon India",      online:true,  url:"https://www.amazon.in/your-account" },
+  dmart:       { r:"in", name:"D-Mart",            online:false, url:"https://www.dmart.in/" },
+  mandai:      { r:"in", name:"Bhaji mandai / vendor", online:false, url:null },
+  dairyshop:   { r:"in", name:"Dairy shop / Amul parlour", online:false, url:null },
+  kirana:      { r:"in", name:"Kirana store",      online:false, url:null },
+  bakeryshop:  { r:"in", name:"Local bakery",      online:false, url:null },
+  poojashop:   { r:"in", name:"Pooja shop",        online:false, url:null },
+};
+// Which vendors to offer per category (same shops as the category's Buy / Order line).
+const CAT_VENDORS = {
+  veg:    ["patel","indianstore","costco","safeway","weee","instacart","amazonfresh", "mandai","blinkit","zepto","instamart","bigbasket"],
+  dairy:  ["supermarket","indianstore","weee","instacart","amazonfresh", "dairyshop","blinkit","zepto","instamart","countrydelight"],
+  grain:  ["patel","indianstore","costco","weee","amazon","instacart","ishop", "kirana","dmart","blinkit","zepto","instamart","bigbasket"],
+  dal:    ["patel","indianstore","weee","amazon","instacart","ishop", "kirana","dmart","blinkit","zepto","instamart","bigbasket"],
+  upvas:  ["patel","indianstore","weee","amazon","ishop", "kirana","dmart","blinkit","zepto","instamart","bigbasket"],
+  spice:  ["patel","indianstore","weee","amazon","instacart","ishop", "kirana","dmart","blinkit","zepto","instamart","bigbasket"],
+  bakery: ["supermarket","traderjoes","costco","indianstore","instacart","weee","amazonfresh", "bakeryshop","kirana","blinkit","zepto","instamart"],
+  snack:  ["patel","indianstore","weee","amazon","ishop", "kirana","dmart","blinkit","zepto","instamart","bigbasket"],
+  chinese:["indianstore","supermarket","weee","amazon","instacart", "dmart","blinkit","zepto","instamart","bigbasket"],
+  frozen: ["indianstore","traderjoes","costco","instacart","weee", "dmart","blinkit","zepto","instamart","bigbasket"],
+  pooja:  ["patel","indianstore","amazon","weee", "kirana","poojashop","blinkit","zepto","instamart","amazonin"],
+  extra:  Object.keys(VENDORS),
+};
 
 // [category, Hindi, Marathi, English]
 const ITEMS = [
@@ -199,6 +271,11 @@ const list = document.getElementById("list");
 const state = JSON.parse(localStorage.getItem("grocery-state") || "{}"); // key -> qty ("" if selected without qty)
 const notes = JSON.parse(localStorage.getItem("grocery-notes") || "{}"); // key -> note for this trip (brand, size, etc.)
 const noteText = k => notes[k] ? "  (note: " + notes[k] + ")" : "";
+// Preferred vendor per item. Kept after Clear, so next time the item remembers where you like to buy it.
+const vendorPref = JSON.parse(localStorage.getItem("grocery-vendors") || "{}"); // key -> vendor id
+let region = localStorage.getItem("grocery-region") || "us";
+const vendorText = k => VENDORS[vendorPref[k]] ? "  [" + VENDORS[vendorPref[k]].name + "]" : "";
+const esc = t => String(t).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const key = it => it[3];
 
 function render() {
@@ -232,9 +309,15 @@ function row(it, extra) {
   el.className = "item" + (on ? " on" : "");
   el.dataset.search = it.slice(1).join(" ").toLowerCase();
   el.innerHTML = `<input type="checkbox" ${on ? "checked" : ""}>
-    <div class="names"><b>${it[1] ? it[1] + " · " + it[2] : it[3]}</b>${it[1] ? `<span>${it[3]}</span>` : ""}</div>
+    <div class="names"><b>${esc(it[1] ? it[1] + " · " + it[2] : it[3])}</b>${it[1] ? `<span>${esc(it[3])}</span>` : ""}</div>
     <input class="qty" placeholder="Qty" value="${on ? (state[k] || "") : ""}">
-    <input class="note" placeholder="Note (brand, size, anything else)">`;
+    <input class="note" placeholder="Note (brand, size, anything else)">
+    <select class="vendor"></select>`;
+  const vs = el.querySelector(".vendor");
+  const ids = CAT_VENDORS[it[0]].filter(id => VENDORS[id].r === region || id === vendorPref[k]);
+  vs.innerHTML = `<option value="">Buy from: no preference</option>` + ids.map(id =>
+    `<option value="${id}" ${vendorPref[k] === id ? "selected" : ""}>Buy from: ${esc(VENDORS[id].name)}${VENDORS[id].online ? " (online)" : " (in store)"}</option>`).join("");
+  vs.onchange = () => { if (vs.value) vendorPref[k] = vs.value; else delete vendorPref[k]; save(); };
   const cb = el.querySelector("input[type=checkbox]"), q = el.querySelector(".qty"), n = el.querySelector(".note");
   if (on) n.value = notes[k] || "";
   cb.onchange = () => { if (cb.checked) state[k] = q.value; else { delete state[k]; delete notes[k]; n.value = ""; } el.classList.toggle("on", cb.checked); save(); update(); };
@@ -245,12 +328,12 @@ function row(it, extra) {
   return el;
 }
 
-function save() { localStorage.setItem("grocery-state", JSON.stringify(state)); localStorage.setItem("grocery-notes", JSON.stringify(notes)); }
+function save() { localStorage.setItem("grocery-state", JSON.stringify(state)); localStorage.setItem("grocery-notes", JSON.stringify(notes)); localStorage.setItem("grocery-vendors", JSON.stringify(vendorPref)); }
 
 function update() {
   const n = Object.keys(state).length;
   document.getElementById("count").textContent = n + " selected";
-  for (const id of ["submit","whatsapp","mail","clear"]) document.getElementById(id).disabled = n === 0;
+  for (const id of ["submit","whatsapp","mail","clear","table"]) document.getElementById(id).disabled = n === 0;
 }
 
 function summary() {
@@ -259,12 +342,50 @@ function summary() {
     const picked = ITEMS.filter(i => i[0] === c.id && key(i) in state);
     if (!picked.length) continue;
     lines.push(`\n${c.name.toUpperCase()}\n  US: buy at ${c.usBuy} | order on ${c.usOrder}\n  India: buy at ${c.inBuy} | order on ${c.inOrder}`);
-    for (const i of picked) lines.push(`- ${i[1]} / ${i[2]} / ${i[3]}${state[key(i)] ? "  x " + state[key(i)] : ""}${noteText(key(i))}`);
+    for (const i of picked) lines.push(`- ${i[1]} / ${i[2]} / ${i[3]}${state[key(i)] ? "  x " + state[key(i)] : ""}${noteText(key(i))}${vendorText(key(i))}`);
   }
   const extras = Object.keys(state).filter(k => k.startsWith("extra:"));
-  if (extras.length) { lines.push("\nOTHER"); for (const k of extras) lines.push(`- ${k.slice(6)}${state[k] ? "  x " + state[k] : ""}${noteText(k)}`); }
+  if (extras.length) { lines.push("\nOTHER"); for (const k of extras) lines.push(`- ${k.slice(6)}${state[k] ? "  x " + state[k] : ""}${noteText(k)}${vendorText(k)}`); }
+  const used = [...new Set(Object.keys(state).map(k => vendorPref[k]).filter(id => VENDORS[id] && VENDORS[id].url))];
+  if (used.length) { lines.push("\nORDER / SIGN-IN LINKS"); for (const id of used) lines.push(`- ${VENDORS[id].name}: ${VENDORS[id].url}`); }
   return lines.join("\n").trim();
 }
+
+// ---- Table of ticked items, grouped by preferred vendor ----
+function picked() {
+  const out = [];
+  for (const it of ITEMS) if (key(it) in state) out.push({ k:key(it), main: it[1] + " · " + it[2], sub: it[3] });
+  for (const k of Object.keys(state)) if (k.startsWith("extra:")) out.push({ k, main: k.slice(6), sub: "" });
+  return out;
+}
+function showTable() {
+  const groups = {};
+  for (const p of picked()) (groups[vendorPref[p.k] || ""] ||= []).push(p);
+  const order = Object.keys(groups).sort((a, b) => (a === "") - (b === "") || (VENDORS[a]?.name || "").localeCompare(VENDORS[b]?.name || ""));
+  const tv = document.getElementById("tableView");
+  tv.innerHTML = `<div class="bar"><h2>🛒 ${picked().length} items</h2><button id="tablePrint">Print</button><button id="tableClose" class="primary">Back</button></div>` +
+    order.map(id => {
+      const v = VENDORS[id];
+      const link = v && v.url ? `<a href="${v.url}" target="_blank" rel="noopener">${v.online ? "Sign in / order ↗" : "Store info ↗"}</a>` : "";
+      const title = v ? `${esc(v.name)} <small>${v.r === "us" ? "🇺🇸" : "🇮🇳"} ${v.online ? "online" : "in store"}</small>` : "No preference yet";
+      return `<div class="vgroup"><h3><span>${title}</span>${link}</h3><table>
+        <tr><th>Item</th><th>Qty</th><th>Note</th></tr>
+        ${groups[id].map(p => `<tr><td>${esc(p.main)}${p.sub ? `<span>${esc(p.sub)}</span>` : ""}</td><td class="q">${esc(state[p.k] || "–")}</td><td class="n">${esc(notes[p.k] || "")}</td></tr>`).join("")}
+      </table></div>`;
+    }).join("");
+  tv.classList.remove("hidden");
+  document.getElementById("tableClose").onclick = () => tv.classList.add("hidden");
+  document.getElementById("tablePrint").onclick = () => print();
+}
+document.getElementById("table").onclick = showTable;
+
+// ---- US / India toggle: which shops each item offers ----
+function setRegion(r) {
+  region = r; localStorage.setItem("grocery-region", r);
+  for (const b of document.querySelectorAll(".region button")) b.classList.toggle("on", b.dataset.r === r);
+}
+for (const b of document.querySelectorAll(".region button")) b.onclick = () => { setRegion(b.dataset.r); render(); };
+setRegion(region);
 
 const status = document.getElementById("status");
 
