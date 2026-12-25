@@ -17,6 +17,15 @@
   :root { --bg:#faf7f2; --card:#fff; --ink:#2b2b2b; --muted:#6b6b6b; --accent:#d9480f; --line:#ece6dc; --sel:#fff4e6; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  /* Background theme: warm market gradient with a faint leaf-and-dot pattern (cards stay white so text is easy to read) */
+  body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23d9480f' stroke-opacity='.10' stroke-width='2'%3E%3Cpath d='M20 34c8-14 22-16 30-14-2 10-12 22-30 14z'/%3E%3Cpath d='M20 34l18-10'/%3E%3Ccircle cx='88' cy='30' r='7'/%3E%3Cpath d='M80 92c10-12 24-12 30-8-4 10-16 18-30 8z'/%3E%3Cpath d='M80 92l16-6'/%3E%3C/g%3E%3Cg fill='%232f9e44' fill-opacity='.10'%3E%3Ccircle cx='40' cy='88' r='4'/%3E%3Ccircle cx='100' cy='60' r='3'/%3E%3Ccircle cx='60' cy='58' r='2.5'/%3E%3C/g%3E%3C/svg%3E"),
+      radial-gradient(circle at 10% 0%, #ffe3c7 0, transparent 45%),
+      radial-gradient(circle at 100% 100%, #e3f4dd 0, transparent 50%),
+      linear-gradient(180deg, #fff6ec 0%, #fdf1e4 50%, #f6f3e8 100%); }
+  header { box-shadow:0 2px 10px rgba(150,50,0,.18); background:linear-gradient(135deg,#e8590c 0%,#d9480f 60%,#c2410c 100%) !important; }
+  section, .tile, .vgroup { box-shadow:0 2px 8px rgba(120,70,20,.07); }
   header { position:sticky; top:0; z-index:5; background:var(--accent); color:#fff; padding:12px 16px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   header h1 { font-size:1.2rem; margin:0; flex:1; }
   header input { padding:8px 10px; border-radius:8px; border:0; min-width:180px; flex:1; font-size:1rem; }
@@ -37,6 +46,21 @@
   label.item.on .note { display:block; }
   .vendor { grid-column:2 / 4; display:none; width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:.9rem; background:#fff; color:var(--ink); }
   label.item.on .vendor { display:block; }
+  /* Items side by side as cards */
+  .items { display:grid; grid-template-columns:repeat(auto-fill, minmax(155px, 1fr)); gap:10px; padding:12px; }
+  .items label.item { grid-template-columns:24px 1fr; align-items:start; align-content:start; padding:10px; border:1px solid var(--line); border-radius:12px; background:#fff; min-height:64px; }
+  .items label.item:last-child { border-bottom:1px solid var(--line); }
+  .items label.item.on { background:var(--sel); border-color:#f3c9a8; grid-column:span 2; }
+  .items label.item .qty, .items label.item .note, .items label.item .vendor { grid-column:1 / -1; width:100%; }
+  .items label.item .qty { display:none; visibility:visible; }
+  .items label.item.on .qty { display:block; }
+  .hrs { grid-column:1 / -1; display:none; font-size:.78rem; color:#5a4a3a; }
+  label.item.on .hrs:not(:empty) { display:block; }
+  .open { color:#2b8a3e; font-weight:600; } .shut { color:#c92a2a; font-weight:600; }
+  .vgroup .hours { padding:6px 12px; font-size:.82rem; color:#5a4a3a; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .vgroup .hours a, .vgroup .hours button { font-size:.78rem; padding:3px 8px; }
+  .vgroup .hours a { color:var(--accent); border:1px solid var(--accent); border-radius:8px; text-decoration:none; background:#fff; }
+  .vgroup .hours input { flex:1; min-width:160px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; }
   .region { display:flex; border:1px solid rgba(255,255,255,.7); border-radius:8px; overflow:hidden; }
   .region button { border:0; border-radius:0; background:transparent; color:#fff; padding:7px 10px; font-size:.85rem; }
   .region button.on { background:#fff; color:var(--accent); font-weight:600; }
@@ -181,6 +205,43 @@ const VENDORS = {
   bakeryshop:  { r:"in", name:"Local bakery",      online:false, url:null },
   poojashop:   { r:"in", name:"Pooja shop",        online:false, url:null },
 };
+// Store hours, typical for each chain (each branch can differ, and holidays differ).
+// Per day Sun..Sat: [open, close] in 24-hour "HH:MM", or null if closed. Edit here, or tap "Edit hours" in the Table view.
+// Sources (checked Dec 2026): Costco Sacramento warehouse page (Gold Star/Business member hours; Executive members may enter
+// from 9 AM), Trader Joe's store pages (8 AM - 9 PM), Safeway (most stores 6 AM - 11 PM), Patel Brothers Santa Clara
+// (9 AM - 9 PM daily; other branches 10 AM - 8 PM), D-Mart (about 8 AM - 11 PM).
+const HOURS = {
+  costco:     { days:[["10:00","19:00"],["10:00","20:30"],["10:00","20:30"],["10:00","20:30"],["10:00","20:30"],["10:00","20:30"],["09:30","19:00"]],
+                finder:"https://www.costco.com/warehouse-locations", extra:"Executive members from 9 AM" },
+  traderjoes: { days:Array(7).fill(["08:00","21:00"]), finder:"https://locations.traderjoes.com/" },
+  safeway:    { days:Array(7).fill(["06:00","23:00"]), finder:"https://www.safeway.com/" },
+  patel:      { days:Array(7).fill(["09:00","21:00"]), finder:"https://www.patelbros.com/locations" },
+  dmart:      { days:Array(7).fill(["08:00","23:00"]), finder:"https://www.dmart.in/" },
+};
+const hoursEdit = JSON.parse(localStorage.getItem("grocery-hours") || "{}"); // vendor id -> your own hours text
+const DAY = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const toMin = t => +t.slice(0,2) * 60 + +t.slice(3);
+const fmt = t => { let h = +t.slice(0,2), m = t.slice(3); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return h + (m === "00" ? "" : ":" + m) + " " + ap; };
+// "Open now · closes 8:30 PM" / "Closed · opens 10 AM", using the phone's clock.
+function openStatus(id) {
+  const h = HOURS[id]; if (!h || hoursEdit[id]) return "";
+  const now = new Date(), d = now.getDay(), m = now.getHours() * 60 + now.getMinutes(), t = h.days[d];
+  if (t && m >= toMin(t[0]) && m < toMin(t[1])) return `<span class="open">Open now</span> · closes ${fmt(t[1])}`;
+  for (let i = 0; i < 7; i++) { const dd = (d + i) % 7, tt = h.days[dd]; if (tt && (i > 0 || m < toMin(tt[0]))) return `<span class="shut">Closed</span> · opens ${i === 0 ? "" : i === 1 ? "tomorrow " : DAY[dd] + " "}${fmt(tt[0])}`; }
+  return "";
+}
+// Week summary like "Mon–Fri 10 AM–8:30 PM · Sat 9:30 AM–7 PM · Sun 10 AM–7 PM", or your edited text.
+function weekHours(id) {
+  if (hoursEdit[id]) return esc(hoursEdit[id]) + " (your hours)";
+  const h = HOURS[id]; if (!h) return "";
+  const order = [1,2,3,4,5,6,0], txt = d => h.days[d] ? fmt(h.days[d][0]) + "–" + fmt(h.days[d][1]) : "Closed";
+  const runs = [];
+  for (const d of order) { const last = runs[runs.length - 1]; if (last && last.t === txt(d)) last.to = d; else runs.push({ from:d, to:d, t:txt(d) }); }
+  const label = r => r.from === 1 && r.to === 0 ? "Daily" : r.from === r.to ? DAY[r.from] : DAY[r.from] + "–" + DAY[r.to];
+  return runs.map(r => label(r) + " " + r.t).join(" · ") + " (typical)";
+}
+const todayHours = id => { const h = HOURS[id]; if (hoursEdit[id]) return hoursEdit[id]; if (!h) return ""; const t = h.days[new Date().getDay()]; return t ? fmt(t[0]) + "–" + fmt(t[1]) : "closed today"; };
+
 // Which vendors to offer per category (same shops as the category's Buy / Order line).
 const CAT_VENDORS = {
   veg:    ["patel","indianstore","costco","safeway","weee","instacart","amazonfresh", "mandai","blinkit","zepto","instamart","bigbasket"],
@@ -301,7 +362,8 @@ function render() {
     sec.dataset.cat = c.id;
     sec.innerHTML = `<h2><span class="t"><button class="back">‹ All</button>${CAT_ICON[c.id]} ${c.name}</span> <small>Hindi · Marathi · English</small></h2>
       <div class="shops">🇺🇸 <b>US</b> · Buy: ${c.usBuy} · Order: ${c.usOrder}<br>🇮🇳 <b>India</b> · Buy: ${c.inBuy} · Order: ${c.inOrder}</div>`;
-    for (const it of ITEMS.filter(i => i[0] === c.id)) sec.appendChild(row(it));
+    const box = document.createElement("div"); box.className = "items"; sec.appendChild(box);
+    for (const it of ITEMS.filter(i => i[0] === c.id)) box.appendChild(row(it));
     list.appendChild(sec);
   }
   // free-text extra items
@@ -309,7 +371,8 @@ function render() {
   sec.dataset.cat = "extra";
   sec.innerHTML = `<h2><span class="t"><button class="back">‹ All</button>${CAT_ICON.extra} Something else?</span></h2><div class="extra"><input id="extraName" placeholder="Item name"><button id="extraAdd">Add</button></div>`;
   list.appendChild(sec);
-  for (const k of Object.keys(state)) if (k.startsWith("extra:")) sec.appendChild(row(["extra","","",k.slice(6)], true));
+  const xbox = document.createElement("div"); xbox.className = "items"; sec.appendChild(xbox);
+  for (const k of Object.keys(state)) if (k.startsWith("extra:")) xbox.appendChild(row(["extra","","",k.slice(6)], true));
   sec.querySelector("#extraAdd").onclick = () => {
     const v = sec.querySelector("#extraName").value.trim();
     if (!v) return;
@@ -370,12 +433,16 @@ function row(it, extra) {
     <div class="names"><b>${esc(it[1] ? it[1] + " · " + it[2] : it[3])}</b>${it[1] ? `<span>${esc(it[3])}</span>` : ""}</div>
     <input class="qty" placeholder="Qty" value="${on ? (state[k] || "") : ""}">
     <input class="note" placeholder="Note (brand, size, anything else)">
-    <select class="vendor"></select>`;
+    <select class="vendor"></select>
+    <div class="hrs"></div>`;
   const vs = el.querySelector(".vendor");
   const ids = CAT_VENDORS[it[0]].filter(id => VENDORS[id].r === region || id === vendorPref[k]);
   vs.innerHTML = `<option value="">Buy from: no preference</option>` + ids.map(id =>
-    `<option value="${id}" ${vendorPref[k] === id ? "selected" : ""}>Buy from: ${esc(VENDORS[id].name)}${VENDORS[id].online ? " (online)" : " (in store)"}</option>`).join("");
-  vs.onchange = () => { if (vs.value) vendorPref[k] = vs.value; else delete vendorPref[k]; save(); };
+    `<option value="${id}" ${vendorPref[k] === id ? "selected" : ""}>Buy from: ${esc(VENDORS[id].name)}${VENDORS[id].online ? " (online)" : " (in store)"}${HOURS[id] ? " · today " + esc(todayHours(id)) : ""}</option>`).join("");
+  const hrs = el.querySelector(".hrs");
+  const showHrs = () => { const id = vendorPref[k]; hrs.innerHTML = id && HOURS[id] ? `🕒 ${openStatus(id) || "Hours"} <br>${weekHours(id)}` : ""; };
+  showHrs();
+  vs.onchange = () => { if (vs.value) vendorPref[k] = vs.value; else delete vendorPref[k]; save(); showHrs(); };
   const cb = el.querySelector("input[type=checkbox]"), q = el.querySelector(".qty"), n = el.querySelector(".note");
   if (on) n.value = notes[k] || "";
   cb.onchange = () => { if (cb.checked) state[k] = q.value; else { delete state[k]; delete notes[k]; n.value = ""; } el.classList.toggle("on", cb.checked); save(); update(); };
@@ -428,7 +495,7 @@ function tableSummary() {
   const { groups, order } = vendorGroups(), lines = [];
   for (const id of order) {
     const v = VENDORS[id];
-    lines.push("\n" + (v ? `${v.name.toUpperCase()} (${v.online ? "online" : "in store"})${v.url ? "\n  " + (v.online ? "Sign in / order: " : "Store info: ") + v.url : ""}` : "NO PREFERENCE"));
+    lines.push("\n" + (v ? `${v.name.toUpperCase()} (${v.online ? "online" : "in store"})${v.url ? "\n  " + (v.online ? "Sign in / order: " : "Store info: ") + v.url : ""}${HOURS[id] ? "\n  Hours: " + weekHours(id).replace(/&amp;/g, "&") : ""}` : "NO PREFERENCE"));
     for (const p of groups[id]) lines.push(`- ${p.main}${p.sub ? " (" + p.sub + ")" : ""}${state[p.k] ? "  x " + state[p.k] : ""}${noteText(p.k)}`);
   }
   return lines.join("\n").trim();
@@ -443,7 +510,11 @@ function showTable() {
       const v = VENDORS[id];
       const link = v && v.url ? `<a href="${v.url}" target="_blank" rel="noopener">${v.online ? "Sign in / order ↗" : "Store info ↗"}</a>` : "";
       const title = v ? `${esc(v.name)} <small>${v.r === "us" ? "🇺🇸" : "🇮🇳"} ${v.online ? "online" : "in store"}</small>` : "No preference yet";
-      return `<div class="vgroup"><h3><span>${title}</span>${link}</h3><table>
+      const h = HOURS[id];
+      const hours = h ? `<div class="hours" data-v="${id}">🕒 ${openStatus(id) ? openStatus(id) + " · " : ""}<span>${weekHours(id)}</span>
+        ${h.extra && !hoursEdit[id] ? `<span>(${esc(h.extra)})</span>` : ""}
+        <button class="editHrs">Edit hours</button><a href="${h.finder}" target="_blank" rel="noopener">Find my store ↗</a></div>` : "";
+      return `<div class="vgroup"><h3><span>${title}</span>${link}</h3>${hours}<table>
         <tr><th>Item</th><th>Qty</th><th>Note</th></tr>
         ${groups[id].map(p => `<tr><td>${esc(p.main)}${p.sub ? `<span>${esc(p.sub)}</span>` : ""}</td><td class="q">${esc(state[p.k] || "–")}</td><td class="n">${esc(notes[p.k] || "")}</td></tr>`).join("")}
       </table></div>`;
@@ -452,6 +523,14 @@ function showTable() {
   document.getElementById("tWhatsapp").onclick = () => document.getElementById("whatsapp").click();
   document.getElementById("tMail").onclick = () => document.getElementById("mail").click();
   document.getElementById("tSubmit").onclick = () => { document.getElementById("tSubmit").disabled = true; document.getElementById("submit").click(); };
+  for (const b of tv.querySelectorAll(".editHrs")) b.onclick = () => {
+    const box = b.closest(".hours"), id = box.dataset.v;
+    box.innerHTML = `<input placeholder="e.g. Mon–Sat 9–9, Sun 10–6" value="${esc(hoursEdit[id] || "")}"><button class="primary">Save</button><button>Use typical</button>`;
+    const [inp, ok, reset] = [box.querySelector("input"), ...box.querySelectorAll("button")];
+    inp.focus();
+    ok.onclick = () => { if (inp.value.trim()) hoursEdit[id] = inp.value.trim(); else delete hoursEdit[id]; localStorage.setItem("grocery-hours", JSON.stringify(hoursEdit)); showTable(); render(); };
+    reset.onclick = () => { delete hoursEdit[id]; localStorage.setItem("grocery-hours", JSON.stringify(hoursEdit)); showTable(); render(); };
+  };
   tv.classList.remove("hidden");
   document.getElementById("tableClose").onclick = () => tv.classList.add("hidden");
   document.getElementById("tablePrint").onclick = () => print();
