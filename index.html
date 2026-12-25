@@ -57,7 +57,7 @@
   .vgroup td span { display:block; color:var(--muted); font-size:.8rem; }
   .vgroup td.q { white-space:nowrap; font-weight:600; }
   .vgroup td.n { color:#5a4a3a; font-style:italic; }
-  @media print { header, main, footer, #tableView .bar button { display:none !important; } #tableView { position:static; } }
+  @media print { header, main, footer, #tableView .bar button, #tableView .send { display:none !important; } #tableView { position:static; } }
   .extra { padding:10px 14px; display:flex; gap:8px; }
   .extra input { flex:1; padding:8px; border:1px solid var(--line); border-radius:6px; }
   footer { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); padding:10px 12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
@@ -67,6 +67,20 @@
   button:disabled { opacity:.5; cursor:default; }
   #status { width:100%; text-align:center; font-size:.9rem; color:var(--muted); }
   .hidden { display:none !important; }
+  /* Category cards */
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; margin:14px 0; }
+  .tile { text-align:left; display:flex; flex-direction:column; gap:4px; min-height:132px; padding:14px; border:1px solid var(--line); border-radius:16px; background:var(--card); color:var(--ink); box-shadow:0 1px 3px rgba(60,40,20,.06); cursor:pointer; position:relative; font-size:1rem; }
+  .tile:active { transform:scale(.98); }
+  .tile.has { border-color:#f3c9a8; background:linear-gradient(180deg,#fff 0%,#fff8f1 100%); }
+  .tile .ico { font-size:1.9rem; line-height:1; }
+  .tile .nm { font-weight:650; line-height:1.2; margin-top:4px; }
+  .tile .ct { font-size:.8rem; color:var(--muted); }
+  .tile .badge { position:absolute; top:10px; right:10px; min-width:24px; height:24px; padding:0 7px; border-radius:12px; background:var(--accent); color:#fff; font-size:.8rem; font-weight:700; display:flex; align-items:center; justify-content:center; }
+  .tile .chips { font-size:.75rem; color:#8a5a3a; margin-top:auto; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  section h2 .back { padding:4px 10px; font-size:.85rem; margin-right:8px; white-space:nowrap; flex-shrink:0; }
+  section h2 { flex-wrap:wrap; gap:4px; align-items:center; }
+  section h2 .t { flex:1; display:flex; align-items:center; }
+  #tableView .send { position:sticky; bottom:0; max-width:900px; margin:12px auto 0; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; background:var(--bg); padding:10px 0; }
   /* Phone app: keep clear of the notch and home bar */
   header { padding-top:max(12px, env(safe-area-inset-top)); padding-left:max(16px, env(safe-area-inset-left)); padding-right:max(16px, env(safe-area-inset-right)); }
   footer { padding-bottom:max(10px, env(safe-area-inset-bottom)); }
@@ -183,6 +197,8 @@ const CAT_VENDORS = {
   extra:  Object.keys(VENDORS),
 };
 
+const CAT_ICON = { veg:"🥬", dairy:"🥛", grain:"🌾", dal:"🫘", upvas:"🥜", spice:"🌶️", bakery:"🍞", snack:"🍪", chinese:"🍜", frozen:"🧊", pooja:"🪔", extra:"➕" };
+
 // [category, Hindi, Marathi, English]
 const ITEMS = [
   ["veg","Methi","Methi","Fenugreek leaves"],
@@ -283,14 +299,15 @@ function render() {
   for (const c of CATEGORIES) {
     const sec = document.createElement("section");
     sec.dataset.cat = c.id;
-    sec.innerHTML = `<h2>${c.name} <small>Hindi · Marathi · English</small></h2>
+    sec.innerHTML = `<h2><span class="t"><button class="back">‹ All</button>${CAT_ICON[c.id]} ${c.name}</span> <small>Hindi · Marathi · English</small></h2>
       <div class="shops">🇺🇸 <b>US</b> · Buy: ${c.usBuy} · Order: ${c.usOrder}<br>🇮🇳 <b>India</b> · Buy: ${c.inBuy} · Order: ${c.inOrder}</div>`;
     for (const it of ITEMS.filter(i => i[0] === c.id)) sec.appendChild(row(it));
     list.appendChild(sec);
   }
   // free-text extra items
   const sec = document.createElement("section");
-  sec.innerHTML = `<h2>Something else?</h2><div class="extra"><input id="extraName" placeholder="Item name"><button id="extraAdd">Add</button></div>`;
+  sec.dataset.cat = "extra";
+  sec.innerHTML = `<h2><span class="t"><button class="back">‹ All</button>${CAT_ICON.extra} Something else?</span></h2><div class="extra"><input id="extraName" placeholder="Item name"><button id="extraAdd">Add</button></div>`;
   list.appendChild(sec);
   for (const k of Object.keys(state)) if (k.startsWith("extra:")) sec.appendChild(row(["extra","","",k.slice(6)], true));
   sec.querySelector("#extraAdd").onclick = () => {
@@ -299,7 +316,48 @@ function render() {
     state["extra:" + v] = state["extra:" + v] || "";
     save(); render();
   };
+  const tiles = document.createElement("div");
+  tiles.className = "tiles"; tiles.id = "tiles";
+  list.prepend(tiles);
+  for (const b of list.querySelectorAll("section h2 .back")) b.onclick = e => { e.preventDefault(); openCat = null; document.getElementById("search").value = ""; applyView(); scrollTo(0, 0); };
   update();
+  applyView();
+}
+
+// ---- Category cards: the home screen shows one card per category; tap to open it ----
+let openCat = null;
+function renderTiles() {
+  const tiles = document.getElementById("tiles");
+  if (!tiles) return;
+  const cats = [...CATEGORIES, { id:"extra", name:"Something else?" }];
+  tiles.innerHTML = "";
+  for (const c of cats) {
+    const items = c.id === "extra" ? Object.keys(state).filter(k => k.startsWith("extra:")).map(k => k.slice(6))
+                                   : ITEMS.filter(i => i[0] === c.id).map(key);
+    const picked = c.id === "extra" ? items : items.filter(k => k in state);
+    const b = document.createElement("button");
+    b.className = "tile" + (picked.length ? " has" : "");
+    b.innerHTML = `${picked.length ? `<span class="badge">${picked.length}</span>` : ""}<span class="ico">${CAT_ICON[c.id]}</span>
+      <span class="nm">${esc(c.name)}</span>
+      <span class="ct">${c.id === "extra" ? "Add your own item" : items.length + " items"}</span>
+      ${picked.length ? `<span class="chips">${esc(picked.join(", "))}</span>` : ""}`;
+    b.onclick = () => { openCat = c.id; applyView(); scrollTo(0, 0); };
+    tiles.appendChild(b);
+  }
+}
+function applyView() {
+  const q = document.getElementById("search").value.toLowerCase().trim();
+  document.getElementById("tiles").classList.toggle("hidden", !!(q || openCat));
+  for (const s of list.querySelectorAll("section[data-cat]")) {
+    if (q) {
+      let any = false;
+      for (const r of s.querySelectorAll("label.item")) { const m = r.dataset.search.includes(q); r.classList.toggle("hidden", !m); any ||= m; }
+      s.classList.toggle("hidden", !any || s.dataset.cat === "extra");
+    } else {
+      for (const r of s.querySelectorAll("label.item")) r.classList.remove("hidden");
+      s.classList.toggle("hidden", s.dataset.cat !== openCat);
+    }
+  }
 }
 
 function row(it, extra) {
@@ -334,6 +392,7 @@ function update() {
   const n = Object.keys(state).length;
   document.getElementById("count").textContent = n + " selected";
   for (const id of ["submit","whatsapp","mail","clear","table"]) document.getElementById(id).disabled = n === 0;
+  renderTiles();
 }
 
 function summary() {
@@ -358,10 +417,26 @@ function picked() {
   for (const k of Object.keys(state)) if (k.startsWith("extra:")) out.push({ k, main: k.slice(6), sub: "" });
   return out;
 }
-function showTable() {
+function vendorGroups() {
   const groups = {};
   for (const p of picked()) (groups[vendorPref[p.k] || ""] ||= []).push(p);
   const order = Object.keys(groups).sort((a, b) => (a === "") - (b === "") || (VENDORS[a]?.name || "").localeCompare(VENDORS[b]?.name || ""));
+  return { groups, order };
+}
+// Message text that matches the table: grouped by vendor, with each vendor's link.
+function tableSummary() {
+  const { groups, order } = vendorGroups(), lines = [];
+  for (const id of order) {
+    const v = VENDORS[id];
+    lines.push("\n" + (v ? `${v.name.toUpperCase()} (${v.online ? "online" : "in store"})${v.url ? "\n  " + (v.online ? "Sign in / order: " : "Store info: ") + v.url : ""}` : "NO PREFERENCE"));
+    for (const p of groups[id]) lines.push(`- ${p.main}${p.sub ? " (" + p.sub + ")" : ""}${state[p.k] ? "  x " + state[p.k] : ""}${noteText(p.k)}`);
+  }
+  return lines.join("\n").trim();
+}
+const tableOpen = () => !document.getElementById("tableView").classList.contains("hidden");
+const message = () => tableOpen() ? tableSummary() : summary();
+function showTable() {
+  const { groups, order } = vendorGroups();
   const tv = document.getElementById("tableView");
   tv.innerHTML = `<div class="bar"><h2>🛒 ${picked().length} items</h2><button id="tablePrint">Print</button><button id="tableClose" class="primary">Back</button></div>` +
     order.map(id => {
@@ -373,6 +448,10 @@ function showTable() {
         ${groups[id].map(p => `<tr><td>${esc(p.main)}${p.sub ? `<span>${esc(p.sub)}</span>` : ""}</td><td class="q">${esc(state[p.k] || "–")}</td><td class="n">${esc(notes[p.k] || "")}</td></tr>`).join("")}
       </table></div>`;
     }).join("");
+  tv.innerHTML += `<div class="send"><button id="tWhatsapp">WhatsApp</button><button id="tMail">Email app</button><button id="tSubmit" class="primary">Submit</button></div>`;
+  document.getElementById("tWhatsapp").onclick = () => document.getElementById("whatsapp").click();
+  document.getElementById("tMail").onclick = () => document.getElementById("mail").click();
+  document.getElementById("tSubmit").onclick = () => { document.getElementById("tSubmit").disabled = true; document.getElementById("submit").click(); };
   tv.classList.remove("hidden");
   document.getElementById("tableClose").onclick = () => tv.classList.add("hidden");
   document.getElementById("tablePrint").onclick = () => print();
@@ -401,7 +480,7 @@ document.getElementById("submit").onclick = () => {
     _captcha: "false",
     _next: back,
     items: Object.keys(state).length + " items",
-    list: summary(),
+    list: message(),
   };
   const f = document.createElement("form");
   f.method = "POST";
@@ -421,24 +500,17 @@ if (new URLSearchParams(location.search).get("sent") === "1") {
 }
 
 document.getElementById("mail").onclick = () => {
-  location.href = "mailto:" + EMAIL_TO + "?subject=" + encodeURIComponent("Grocery list") + "&body=" + encodeURIComponent(summary());
+  location.href = "mailto:" + EMAIL_TO + "?subject=" + encodeURIComponent("Grocery list") + "&body=" + encodeURIComponent(message());
 };
 document.getElementById("whatsapp").onclick = () => {
-  window.open("https://wa.me/?text=" + encodeURIComponent("🛒 Grocery list\n\n" + summary()), "_blank");
+  window.open("https://wa.me/?text=" + encodeURIComponent("🛒 Grocery list\n\n" + message()), "_blank");
 };
 document.getElementById("clear").onclick = () => {
   for (const k of Object.keys(state)) delete state[k];
   for (const k of Object.keys(notes)) delete notes[k];
   save(); render(); status.textContent = "";
 };
-document.getElementById("search").oninput = e => {
-  const q = e.target.value.toLowerCase().trim();
-  for (const s of list.querySelectorAll("section[data-cat]")) {
-    let any = false;
-    for (const r of s.querySelectorAll("label.item")) { const m = !q || r.dataset.search.includes(q); r.classList.toggle("hidden", !m); any ||= m; }
-    s.classList.toggle("hidden", !any);
-  }
-};
+document.getElementById("search").oninput = () => applyView();
 
 // ---- Phone app: offline support and "install" hint ----
 if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js");
